@@ -1,3 +1,6 @@
+import gzip
+
+
 def pregunta_05():
     """
     Para cada letra de la primera columna (`letter`), encuentre el valor
@@ -8,5 +11,21 @@ def pregunta_05():
 
         [("A", 9, 2), ("B", 9, 1), ...]
     """
+    values = {}
+    with gzip.open("data/data.csv.gz", "rt", encoding="utf-8") as file:
+        for line in file:
+            columns = line.strip().split("\t")
+            if columns[0] == "letter":
+                continue
+            letter = columns[0]
+            value = int(columns[1])
+            if letter in values:
+                values[letter].append(value)
+            else:
+                values[letter] = [value]
 
-    raise NotImplementedError
+    result = []
+    for letter in sorted(values):
+        result.append((letter, max(values[letter]), min(values[letter])))
+
+    return result
