@@ -1,3 +1,7 @@
+import re
+import pandas as pd
+
+
 def pregunta_01():
     """
     El archivo `data/clusters_report.txt` es un reporte de clústeres de
@@ -25,5 +29,36 @@ def pregunta_01():
         1        2                         102                          15.4
         ...
     """
+    rows = []
+    current_row = None
 
-    raise NotImplementedError
+    with open("data/clusters_report.txt", "r", encoding="utf-8") as file:
+        for line in file:
+            line = line.strip()
+            if not line:
+                continue
+
+            match = re.match(r"^(\d+)\s+(\d+)\s+([\d,]+)\s*%\s+(.*)$", line)
+            if match:
+                if current_row is not None:
+                    rows.append(current_row)
+
+                current_row = {
+                    "cluster": int(match.group(1)),
+                    "cantidad_de_palabras_clave": int(match.group(2)),
+                    "porcentaje_de_palabras_clave": float(match.group(3).replace(",", ".")),
+                    "principales_palabras_clave": match.group(4),
+                }
+            elif current_row is not None:
+                current_row["principales_palabras_clave"] += " " + line
+
+    if current_row is not None:
+        rows.append(current_row)
+
+    for row in rows:
+        keywords = " ".join(row["principales_palabras_clave"].split())
+        keywords = keywords.rstrip(".")
+        keywords = ", ".join([word.strip() for word in keywords.split(",")])
+        row["principales_palabras_clave"] = keywords
+
+    return pd.DataFrame(rows)
