@@ -1,3 +1,47 @@
+import os
+import pandas as pd
+
+
+COLUMNS = [
+    "sexo",
+    "tipo_de_emprendimiento",
+    "idea_negocio",
+    "barrio",
+    "estrato",
+    "comuna_ciudadano",
+    "fecha_de_beneficio",
+    "monto_del_credito",
+    "línea_credito",
+]
+
+TEXT_COLUMNS = [
+    "sexo",
+    "tipo_de_emprendimiento",
+    "idea_negocio",
+    "barrio",
+    "línea_credito",
+]
+
+
+def clean_text(text):
+    text = str(text).lower().replace("_", " ").replace("-", " ")
+    return " ".join(text.split())
+
+
+def clean_amount(amount):
+    amount = str(amount).replace("$", "").replace(",", "").replace(" ", "")
+    return int(float(amount))
+
+
+def format_date(date_str):
+    parts = str(date_str).strip().replace("-", "/").split("/")
+    if len(parts[0]) == 4:
+        year, month, day = parts[0], parts[1], parts[2]
+    else:
+        day, month, year = parts[0], parts[1], parts[2]
+    return f"{year}-{month.zfill(2)}-{day.zfill(2)}"
+
+
 def pregunta_01():
     """
     El archivo `data/solicitudes_de_credito.csv.gz` contiene las solicitudes de
@@ -33,5 +77,20 @@ def pregunta_01():
         femenino;comercio;almacen de ropa en;los cerros el vergel;2;...
         ...
     """
+    df = pd.read_csv("data/solicitudes_de_credito.csv.gz", sep=";")
+    df = df[COLUMNS].copy()
 
-    raise NotImplementedError
+    required_cols = [col for col in COLUMNS if col != "comuna_ciudadano"]
+    df = df.dropna(subset=required_cols)
+
+    for col in TEXT_COLUMNS:
+        df[col] = df[col].apply(clean_text)
+
+    df["estrato"] = df["estrato"].astype(int)
+    df["monto_del_credito"] = df["monto_del_credito"].apply(clean_amount)
+    df["fecha_de_beneficio"] = df["fecha_de_beneficio"].apply(format_date)
+
+    df = df.drop_duplicates()
+
+    os.makedirs("submission", exist_ok=True)
+    df.to_csv("submission/solicitudes_de_credito.csv", sep=";", index=False)
