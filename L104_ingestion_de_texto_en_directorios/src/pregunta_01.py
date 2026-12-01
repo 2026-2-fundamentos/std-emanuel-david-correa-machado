@@ -1,3 +1,7 @@
+import os
+import pandas as pd
+
+
 def pregunta_01():
     """
     Las frases de este laboratorio no están en una tabla, sino en miles de
@@ -25,5 +29,27 @@ def pregunta_01():
         "Cardona slowed her vehicle , turned around ...",neutral
         ...
     """
+    os.makedirs("submission", exist_ok=True)
 
-    raise NotImplementedError
+    for split in ["train", "test"]:
+        rows = []
+        split_dir = os.path.join("data", split)
+
+        for target in sorted(os.listdir(split_dir)):
+            target_dir = os.path.join(split_dir, target)
+            if not os.path.isdir(target_dir):
+                continue
+
+            for filename in sorted(os.listdir(target_dir)):
+                if not filename.endswith(".txt"):
+                    continue
+
+                file_path = os.path.join(target_dir, filename)
+                with open(file_path, "r", encoding="utf-8") as file:
+                    phrase = file.read().strip()
+
+                rows.append({"phrase": phrase, "target": target})
+
+        df = pd.DataFrame(rows)
+        output_path = os.path.join("submission", f"{split}_dataset.csv")
+        df.to_csv(output_path, index=False)
