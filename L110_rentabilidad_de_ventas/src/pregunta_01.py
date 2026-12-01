@@ -1,4 +1,18 @@
+import os
 import pandas as pd
+
+
+DISCOUNT_BANDS = ["0%", "1%-5%", "6%-10%", "más de 10%"]
+
+
+def get_discount_band(discount):
+    if discount == 0:
+        return "0%"
+    if discount <= 0.05:
+        return "1%-5%"
+    if discount <= 0.10:
+        return "6%-10%"
+    return "más de 10%"
 
 
 def pregunta_01() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -49,5 +63,82 @@ def pregunta_01() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         0%,166,170539.05,29472.3789,0.1728,0.488,...
         ...
     """
+    df = pd.read_csv("data/superstore_orders.csv.gz", sep=";", decimal=",")
+    lines = len(df)
+    orders = df["Order ID"].nunique()
+    sales = df["Sales"].sum()
+    profit = df["Profit"].sum()
+    loss_df = df[df["Profit"] < 0]
+    loss_lines = len(loss_df)
+    lost_profit = -loss_df["Profit"].sum()
 
-    raise NotImplementedError
+    profitability_summary = pd.DataFrame(
+        [
+            {
+                "lines": lines,
+                "orders": orders,
+                "sales": sales,
+                "profit": profit,
+                "profit_margin": profit / sales,
+                "loss_lines": loss_lines,
+                "loss_line_rate": loss_lines / lines,
+                "lost_profit": lost_profit,
+            }
+        ]
+    )
+
+    df["discount_band"] = df["Discount"].apply(get_discount_band)
+    discount_rows = []
+    for band in DISCOUNT_BANDS:
+        group = df[df["discount_band"] == band]
+        band_lines = len(group)
+        band_sales = group["Sales"].sum()
+        band_profit = group["Profit"].sum()
+        band_loss = group[group["Profit"] < 0]
+        discount_rows.append(
+            {
+                "discount_band": band,
+                "lines": band_lines,
+                "sales": band_sales,
+                "profit": band_profit,
+                "profit_margin": band_profit / band_sales,
+                "loss_line_rate": len(band_loss) / band_lines,
+                "lost_profit": -band_loss["Profit"].sum(),
+            }
+        )
+    discount_summary = pd.DataFrame(discount_rows)
+
+    segment_rows = []
+    for (segment, category), group in df.groupby(
+        ["Customer Segment", "Product Category"]
+    ):
+        if len(group) < 100:
+            continue
+        seg_sales = group["Sales"].sum()
+        seg_profit = group["Profit"].sum()
+        seg_loss = group[group["Profit"] < 0]
+        segment_rows.append(
+            {
+                "Customer Segment": segment,
+                "Product Category": category,
+                "lines": len(group),
+                "sales": seg_sales,
+                "profit": seg_profit,
+                "profit_margin": seg_profit / seg_sales,
+                "lost_profit": -seg_loss["Profit"].sum(),
+            }
+        )
+
+    priority_segments = (
+        pd.DataFrame(segment_rows)
+        .sort_values("lost_profit", ascending=False)
+        .head(5)
+        .reset_index(drop=True)
+    )
+
+    os.makedirs("submission", exist_ok=True)
+    profitability_summary.to_csv("submission/profitability_summary.csv", index=False)
+    discount_summary.to_csv("submission/discount_summary.csv", index=False)
+    priority_segments.to_csv("submission/priority_segments.csv", index=False)
+
+    return profitability_summary, discount_summary, priority_segments
